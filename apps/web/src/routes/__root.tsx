@@ -13,7 +13,7 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'AI Chatbox',
+        title: 'AI 聊天',
       },
     ],
     links: [
@@ -26,7 +26,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main className='container mx-auto p-4 pt-16'>
       <h1>404</h1>
-      <p>The requested page could not be found.</p>
+      <p>请求的页面未找到。</p>
     </main>
   ),
   shellComponent: RootDocument,

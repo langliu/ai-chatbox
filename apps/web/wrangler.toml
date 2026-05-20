@@ -2,8 +2,35 @@ name = "ai-chatbox-web"
 compatibility_date = "2026-05-20"
 compatibility_flags = ["nodejs_compat"]
 
+[vars]
+APP_ENV = "local"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-chatbox-local"
 database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "../../packages/db/drizzle"
+
+[env.staging]
+name = "ai-chatbox-web-staging"
+
+[env.staging.vars]
+APP_ENV = "staging"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "ai-chatbox-staging"
+database_id = "2532a98d-7890-45ca-91b1-7ce7c63495a0"
+migrations_dir = "../../packages/db/drizzle"
+
+[env.production]
+name = "ai-chatbox-web-production"
+
+[env.production.vars]
+APP_ENV = "production"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "ai-chatbox-production"
+database_id = "3c7f6e36-4c9a-4284-8b5a-abd1548edf95"
 migrations_dir = "../../packages/db/drizzle"

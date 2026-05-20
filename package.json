@@ -11,7 +11,11 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "format": "turbo format",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "db:migrate:staging": "bun --filter web db:migrate:staging",
+    "db:migrate:production": "bun --filter web db:migrate:production",
+    "deploy:staging": "bun --filter web deploy:staging",
+    "deploy:production": "bun --filter web deploy:production"
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.10",

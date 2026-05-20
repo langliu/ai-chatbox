@@ -4,6 +4,7 @@ import { createServerFn, useServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createDb, schema, type D1DatabaseBinding } from '@workspace/db'
 import { Button } from '@workspace/ui/components/button'
+import { Input } from '@workspace/ui/components/input'
 import { desc, eq } from 'drizzle-orm'
 import { Plus, Trash2 } from 'lucide-react'
 
@@ -20,7 +21,7 @@ const getD1 = () => {
   const d1 = request.runtime?.cloudflare?.env?.DB
 
   if (!d1) {
-    throw new Error('Cloudflare D1 binding `DB` is not available')
+    throw new Error('Cloudflare D1 绑定 `DB` 不可用')
   }
 
   return d1
@@ -37,7 +38,7 @@ const createTodo = createServerFn({ method: 'POST' })
     const title = data.title.trim()
 
     if (!title) {
-      throw new Error('Todo title is required')
+      throw new Error('待办标题为必填项')
     }
 
     return { title }
@@ -54,7 +55,7 @@ const createTodo = createServerFn({ method: 'POST' })
 const deleteTodo = createServerFn({ method: 'POST' })
   .inputValidator((data: { id: number }) => {
     if (!Number.isInteger(data.id) || data.id < 1) {
-      throw new Error('Todo id is invalid')
+      throw new Error('待办 ID 无效')
     }
 
     return data
@@ -84,8 +85,8 @@ function TodoPage() {
     <main className='min-h-svh bg-neutral-50 px-4 py-8 text-neutral-950 sm:px-6 lg:px-8'>
       <div className='mx-auto flex w-full max-w-3xl flex-col gap-6'>
         <header className='flex flex-col gap-2'>
-          <p className='text-sm font-medium text-neutral-500'>D1 local database</p>
-          <h1 className='text-3xl font-semibold tracking-normal'>Todo List</h1>
+          <p className='text-sm font-medium text-neutral-500'>D1 本地数据库</p>
+          <h1 className='text-3xl font-semibold tracking-normal'>待办列表</h1>
         </header>
 
         <form
@@ -100,24 +101,24 @@ function TodoPage() {
               setTitle('')
               await router.invalidate()
             } catch (cause) {
-              setError(cause instanceof Error ? cause.message : 'Create todo failed')
+              setError(cause instanceof Error ? cause.message : '创建待办失败')
             } finally {
               setIsCreating(false)
             }
           }}
         >
-          <input
-            aria-label='Todo title'
-            className='h-10 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-3 text-sm outline-none transition focus:border-neutral-950 focus:ring-2 focus:ring-neutral-950/10'
+          <Input
+            aria-label='待办标题'
+            className='h-10 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white text-sm'
             maxLength={120}
             name='title'
-            placeholder='Add a todo'
+            placeholder='添加待办'
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
           <Button className='h-10 gap-2' disabled={isCreating} type='submit'>
             <Plus className='size-4' />
-            Add
+            添加
           </Button>
         </form>
 
@@ -141,7 +142,7 @@ function TodoPage() {
                     </p>
                   </div>
                   <Button
-                    aria-label={`Delete ${todo.title}`}
+                    aria-label={`删除 ${todo.title}`}
                     className='size-9 shrink-0'
                     disabled={pendingId === todo.id}
                     size='icon'
@@ -158,7 +159,7 @@ function TodoPage() {
                         setError(
                           cause instanceof Error
                             ? cause.message
-                            : 'Delete todo failed',
+                            : '删除待办失败',
                         )
                       } finally {
                         setPendingId(null)
@@ -172,7 +173,7 @@ function TodoPage() {
             </ul>
           ) : (
             <p className='px-4 py-8 text-center text-sm text-neutral-500'>
-              No todos yet
+              暂无待办
             </p>
           )}
         </section>
