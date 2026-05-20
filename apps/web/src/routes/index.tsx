@@ -3,7 +3,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn, useServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
-import { generateText, type ModelMessage } from 'ai'
+import { streamText, type ModelMessage } from 'ai'
+import { Streamdown } from 'streamdown'
 import { Button } from '@workspace/ui/components/button'
 import { Input } from '@workspace/ui/components/input'
 import { Label } from '@workspace/ui/components/label'
@@ -159,7 +160,7 @@ const generateChatResponse = createServerFn({ method: 'POST' })
       messages,
     }
   })
-  .handler(async ({ data }) => {
+  .handler(async function* ({ data }) {
     const apiKey = getOpenRouterApiKey(data.apiKey)
 
     if (!apiKey) {
@@ -168,18 +169,17 @@ const generateChatResponse = createServerFn({ method: 'POST' })
 
     const openrouter = createOpenRouter({
       apiKey,
-       appName: 'AI Chatbox',
+      appName: 'AI Chatbox',
       appUrl: 'https://ai-chatbox.local',
     })
 
-    const { text } = await generateText({
+    const result = streamText({
       model: openrouter(data.model),
       messages: data.messages satisfies ModelMessage[],
     })
 
-    return {
-      content: text,
-      model: data.model,
+    for await (const chunk of result.textStream) {
+      yield { content: chunk, model: data.model }
     }
   })
 
@@ -258,9 +258,11 @@ function ChatboxPage() {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
   }, [isHydrated, settings])
 
+  const lastMessageContent = activeSession?.messages.at(-1)?.content ?? ''
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end' })
-  }, [activeSession?.messages.length, isSending])
+  }, [activeSession?.messages.length, lastMessageContent, isSending])
 
   const updateSession = (sessionId: string, updater: (session: ChatSession) => ChatSession) => {
     setSessions((current) =>
@@ -323,8 +325,24 @@ function ChatboxPage() {
       messages: nextMessages,
     }))
 
+    const assistantId = newId()
+
+    const assistantMessage: ChatMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+      createdAt: now,
+      model: settings.model,
+    }
+
+    updateSession(activeSession.id, (session) => ({
+      ...session,
+      updatedAt: now,
+      messages: [...nextMessages, assistantMessage],
+    }))
+
     try {
-      const response = await sendToModel({
+      const stream = await sendToModel({
         data: {
           provider: settings.provider,
           model: settings.model,
@@ -336,19 +354,17 @@ function ChatboxPage() {
         },
       })
 
-      const assistantMessage: ChatMessage = {
-        id: newId(),
-        role: 'assistant',
-        content: response.content,
-        createdAt: Date.now(),
-        model: response.model,
+      for await (const chunk of stream) {
+        updateSession(activeSession.id, (session) => ({
+          ...session,
+          updatedAt: Date.now(),
+          messages: session.messages.map((message) =>
+            message.id === assistantId
+              ? { ...message, content: message.content + chunk.content }
+              : message,
+          ),
+        }))
       }
-
-      updateSession(activeSession.id, (session) => ({
-        ...session,
-        updatedAt: assistantMessage.createdAt,
-        messages: [...session.messages, assistantMessage],
-      }))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '发送消息失败')
     } finally {
@@ -626,7 +642,9 @@ function MessageList({
             </p>
           </div>
         ) : (
-          messages.map((message) => (
+          messages.map((message, index) => {
+            const isLastAssistant = isSending && message.role === 'assistant' && index === messages.length - 1
+            return (
             <article
               className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
               key={message.id}
@@ -646,10 +664,16 @@ function MessageList({
                     <span>{message.model ?? model}</span>
                   </div>
                 ) : null}
-                <p className='break-words whitespace-pre-wrap'>{message.content}</p>
+                {message.role === 'assistant' ? (
+                  <Streamdown animated isAnimating={isLastAssistant}>
+                    {message.content}
+                  </Streamdown>
+                ) : (
+                  <p className='break-words whitespace-pre-wrap'>{message.content}</p>
+                )}
               </div>
             </article>
-          ))
+          )})
         )}
 
         {isSending ? (
