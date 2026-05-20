@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxfmt/configuration_schema.json",
+  "endOfLine": "lf",
+  "semi": false,
+  "singleQuote": true,
+  "jsxSingleQuote": true,
+  "tabWidth": 2,
+  "sortTailwindcss": true,
+  "ignorePatterns": [
+    "dist/**",
+    "node_modules/**",
+    ".turbo/**",
+    ".output/**",
+    ".nitro/**",
+    ".tanstack/**",
+    ".vinxi/**",
+    "coverage/**"
+  ]
+}
