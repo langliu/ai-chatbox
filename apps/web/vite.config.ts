@@ -7,7 +7,14 @@ import { nitro } from "nitro/vite"
 
 const config = defineConfig({
   plugins: [
-    nitro(),
+    nitro({
+      preset: "cloudflare_module",
+      cloudflare: {
+        dev: {
+          configPath: "./wrangler.toml",
+        },
+      },
+    }),
     viteTsConfigPaths({
       projects: ["./tsconfig.json"],
     }),
