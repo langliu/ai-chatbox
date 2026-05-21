@@ -6,7 +6,7 @@ interface ChatMessage {
   content: string
   createdAt: number
   model?: string
-  status?: 'error'
+  status?: 'error' | 'cancelled'
   error?: string
   thinkingStartedAt?: number
   thinkingDurationMs?: number

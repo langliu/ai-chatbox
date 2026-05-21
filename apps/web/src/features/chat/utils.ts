@@ -72,6 +72,22 @@ function getErrorMessage(cause: unknown) {
   return 'AI 响应失败，请稍后重试。'
 }
 
+function isAbortError(cause: unknown, signal?: AbortSignal) {
+  if (signal?.aborted) {
+    return true
+  }
+
+  if (cause instanceof DOMException && cause.name === 'AbortError') {
+    return true
+  }
+
+  if (cause instanceof Error) {
+    return cause.name === 'AbortError' || cause.message.includes('BodyStreamBuffer was aborted')
+  }
+
+  return typeof cause === 'string' && cause.includes('BodyStreamBuffer was aborted')
+}
+
 function getStringField(record: Record<string, unknown>, key: string) {
   const value = record[key]
 
@@ -138,7 +154,9 @@ function isChatMessage(value: unknown): value is ChatMessage {
     (message.role === 'user' || message.role === 'assistant') &&
     typeof message.content === 'string' &&
     typeof message.createdAt === 'number' &&
-    (message.status === undefined || message.status === 'error') &&
+    (message.status === undefined ||
+      message.status === 'error' ||
+      message.status === 'cancelled') &&
     (message.error === undefined || typeof message.error === 'string') &&
     (message.thinkingStartedAt === undefined || typeof message.thinkingStartedAt === 'number') &&
     (message.thinkingDurationMs === undefined || typeof message.thinkingDurationMs === 'number')
@@ -151,6 +169,7 @@ export {
   formatDuration,
   getErrorMessage,
   HISTORY_STORAGE_KEY,
+  isAbortError,
   newId,
   parseHistory,
   STORAGE_VERSION,

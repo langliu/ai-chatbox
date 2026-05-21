@@ -15,10 +15,10 @@ import {
 } from '@/lib/settings'
 import { PanelLeft, Settings } from 'lucide-react'
 
-import { ChatComposer } from './index-modules/chat-composer'
-import { MessageList } from './index-modules/message-list'
-import { ConversationSettingsDialog } from './index-modules/settings-dialog'
-import { Sidebar } from './index-modules/sidebar'
+import { ChatComposer } from '@/features/chat/chat-composer'
+import { MessageList } from '@/features/chat/message-list'
+import { ConversationSettingsDialog } from '@/features/chat/settings-dialog'
+import { Sidebar } from '@/features/chat/sidebar'
 import {
   type ChatMessage,
   type ChatSession,
@@ -26,18 +26,24 @@ import {
   type GenerateChatChunk,
   type GenerateChatInput,
   type StoredHistory,
-} from './index-modules/types'
+} from '@/features/chat/types'
 import {
   createEmptySession,
   createTitle,
   getErrorMessage,
   HISTORY_STORAGE_KEY,
+  isAbortError,
   newId,
   parseHistory,
   STORAGE_VERSION,
-} from './index-modules/utils'
+} from '@/features/chat/utils'
 
 const FIRST_RESPONSE_TIMEOUT_MS = 60_000
+
+interface StreamCancelToken {
+  cancelled: boolean
+  resolve?: () => void
+}
 
 const readEnv = (name: string) =>
   (
@@ -214,6 +220,7 @@ function ChatboxPage() {
     })
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
   const copyResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cancelRef = useRef<StreamCancelToken | null>(null)
 
   const activeSession = useMemo(
     () => sessions.find((session) => session.id === activeSessionId) ?? sessions[0],
@@ -387,6 +394,9 @@ function ChatboxPage() {
     setSendingMessageId(assistantMessage.id)
     setTimerNow(Date.now())
 
+    const cancelToken: StreamCancelToken = { cancelled: false }
+    cancelRef.current = cancelToken
+
     updateSession(sessionId, (session) => ({
       ...session,
       title: title ?? session.title,
@@ -415,8 +425,33 @@ function ChatboxPage() {
       }))
     }
 
+    const finishCancelledMessage = () => {
+      updateSession(sessionId, (session) => ({
+        ...session,
+        updatedAt: Date.now(),
+        messages: session.messages.map((messageItem) => {
+          if (messageItem.id !== assistantMessage.id) {
+            return messageItem
+          }
+
+          return {
+            ...messageItem,
+            status: 'cancelled',
+            thinkingDurationMs:
+              messageItem.thinkingDurationMs ??
+              Math.max(0, Date.now() - (messageItem.thinkingStartedAt ?? Date.now())),
+          }
+        }),
+      }))
+    }
+
+    const waitForCancel = () =>
+      new Promise<null>((resolve) => {
+        cancelToken.resolve = () => resolve(null)
+      })
+
     try {
-      const stream = await sendToModel({
+      const streamPromise = sendToModel({
         data: {
           provider: settings.provider,
           model: settings.model,
@@ -429,44 +464,107 @@ function ChatboxPage() {
               content: message.content,
             })),
         },
+      }).catch((cause) => {
+        if (cancelToken.cancelled || isAbortError(cause)) {
+          return null
+        }
+
+        throw cause
       })
 
-      for await (const chunk of stream) {
-        if (chunk.error) {
-          setAssistantError(chunk.error)
+      const stream = await Promise.race([streamPromise, waitForCancel()])
+      cancelToken.resolve = undefined
+
+      if (!stream || cancelToken.cancelled) {
+        finishCancelledMessage()
+        return
+      }
+
+      const iterator = stream[Symbol.asyncIterator]()
+
+      try {
+        while (true) {
+          const next = await Promise.race([
+            Promise.resolve(iterator.next()).catch((cause) => {
+              if (cancelToken.cancelled || isAbortError(cause)) {
+                return null
+              }
+
+              throw cause
+            }),
+            waitForCancel(),
+          ])
+          cancelToken.resolve = undefined
+
+          if (!next || next.done || cancelToken.cancelled) {
+            if (cancelToken.cancelled) {
+              finishCancelledMessage()
+            }
+            return
+          }
+
+          const chunk = next.value
+
+          if (chunk.error) {
+            setAssistantError(chunk.error)
+            return
+          }
+
+          if (!chunk.content) {
+            continue
+          }
+
+          const now = Date.now()
+
+          updateSession(sessionId, (session) => ({
+            ...session,
+            updatedAt: now,
+            messages: session.messages.map((messageItem) =>
+              messageItem.id === assistantMessage.id
+                ? {
+                    ...messageItem,
+                    content: messageItem.content + chunk.content,
+                    thinkingDurationMs: receivedFirstChunk
+                      ? messageItem.thinkingDurationMs
+                      : Math.max(0, now - (messageItem.thinkingStartedAt ?? now)),
+                  }
+                : messageItem,
+            ),
+          }))
+
+          receivedFirstChunk = true
+        }
+      } catch (streamError) {
+        if (cancelToken.cancelled || isAbortError(streamError)) {
+          finishCancelledMessage()
           return
         }
-
-        if (!chunk.content) {
-          continue
-        }
-
-        const now = Date.now()
-
-        updateSession(sessionId, (session) => ({
-          ...session,
-          updatedAt: now,
-          messages: session.messages.map((messageItem) =>
-            messageItem.id === assistantMessage.id
-              ? {
-                  ...messageItem,
-                  content: messageItem.content + chunk.content,
-                  thinkingDurationMs: receivedFirstChunk
-                    ? messageItem.thinkingDurationMs
-                    : Math.max(0, now - (messageItem.thinkingStartedAt ?? now)),
-                }
-              : messageItem,
-          ),
-        }))
-
-        receivedFirstChunk = true
+        setAssistantError(getErrorMessage(streamError))
       }
     } catch (cause) {
+      if (cancelToken.cancelled || isAbortError(cause)) {
+        finishCancelledMessage()
+        return
+      }
       setAssistantError(getErrorMessage(cause))
     } finally {
+      if (cancelRef.current === cancelToken) {
+        cancelRef.current = null
+      }
       setIsSending(false)
       setSendingMessageId(null)
     }
+  }
+
+  const cancelMessage = () => {
+    const cancelToken = cancelRef.current
+
+    if (!cancelToken) {
+      return
+    }
+
+    cancelToken.cancelled = true
+    cancelToken.resolve?.()
   }
 
   const submitMessage = async () => {
@@ -661,6 +759,7 @@ function ChatboxPage() {
                 input={input}
                 isSending={isSending}
                 model={settings.model}
+                onCancel={cancelMessage}
                 onInputChange={setInput}
                 onModelChange={(model) =>
                   setSettings((current) => ({

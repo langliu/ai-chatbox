@@ -1,14 +1,6 @@
 import { Streamdown } from 'streamdown'
 import { Button } from '@workspace/ui/components/button'
-import {
-  Bot,
-  Check,
-  CircleAlert,
-  Copy,
-  Lightbulb,
-  Loader2,
-  RefreshCw,
-} from 'lucide-react'
+import { Bot, Check, CircleAlert, Copy, Lightbulb, Loader2, RefreshCw } from 'lucide-react'
 import type { ChatMessage } from './types'
 import { formatDuration } from './utils'
 
@@ -50,11 +42,14 @@ function MessageList({
           messages.map((message) => {
             const isGenerating = isSending && message.id === sendingMessageId
             const hasAssistantContent = message.content.trim().length > 0
+            const isCancelledAssistant =
+              message.role === 'assistant' && message.status === 'cancelled'
             const isBlankAssistantFailure =
               message.role === 'assistant' &&
               !isGenerating &&
               !hasAssistantContent &&
-              message.status !== 'error'
+              message.status !== 'error' &&
+              message.status !== 'cancelled'
             const displayedError =
               message.status === 'error'
                 ? (message.error ?? 'AI 响应失败，请稍后重试。')
@@ -113,13 +108,25 @@ function MessageList({
                           </p>
                         </div>
                       ) : null}
+                      {isCancelledAssistant && !hasAssistantContent ? (
+                        <div className='rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-neutral-300'>
+                          <div className='flex items-center gap-2 text-sm font-medium'>
+                            <CircleAlert className='size-4 shrink-0 text-neutral-500' />
+                            <span>已中止</span>
+                          </div>
+                          <p className='mt-1 text-sm leading-6 text-neutral-500'>
+                            本次回复已中止，可以点击下方按钮重试。
+                          </p>
+                        </div>
+                      ) : null}
                       {isGenerating && !hasAssistantContent && message.status !== 'error' ? (
                         <div className='flex items-center gap-2 text-sm text-neutral-500'>
                           <Loader2 className='size-4 animate-spin' />
                           正在思考...
                         </div>
                       ) : null}
-                      {!isGenerating && (hasAssistantContent || displayedError) ? (
+                      {!isGenerating &&
+                      (hasAssistantContent || displayedError || isCancelledAssistant) ? (
                         <div className='flex items-center gap-1 text-neutral-500'>
                           <Button
                             aria-label='重试这条回复'

@@ -12,8 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as SettingsIndexRouteImport } from './routes/settings.index'
-import { Route as SettingsModelProvidersRouteImport } from './routes/settings.model-providers'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsModelProvidersRouteImport } from './routes/settings/model-providers'
 
 const TodoRoute = TodoRouteImport.update({
   id: '/todo',
