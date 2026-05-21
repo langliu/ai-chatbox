@@ -1,5 +1,22 @@
 # 项目开发规范
 
+## 文件结构
+
+1. **路由使用文件夹**: TanStack Start 路由使用文件夹结构，如 `routes/index/index.tsx`，不使用 `routes/index.settings.tsx` 这样的扁平命名。
+2. **组件文件按功能拆分**: 页面内的子组件放在对应路由文件夹下，如：
+   ```
+   routes/
+     index.tsx          # 路由入口（默认导出 Route）
+     index-modules/     # 子组件及类型（非路由文件）
+       sidebar.tsx        # 侧边栏组件
+       message-list.tsx   # 消息列表组件
+       chat-composer.tsx  # 输入框组件
+       settings-dialog.tsx # 设置弹窗组件
+       types.ts           # 类型定义
+       utils.ts           # 工具函数
+   ```
+3. **共享类型**: 路由内共享的类型放在 `types.ts` 中。
+
 ## 组件开发
 
 1. **优先使用 shadcn/ui 组件**: 开发页面 UI 时，必须优先查找和使用 shadcn/ui 组件库中的现有组件。
