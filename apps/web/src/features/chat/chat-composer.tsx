@@ -8,7 +8,6 @@ import {
   type OpenRouterModelConfig,
 } from "@/lib/settings";
 import {
-  ArrowUp,
   Check,
   ChevronDown,
   CirclePlus,
@@ -110,7 +109,7 @@ function ModelPicker({
   onSelectModel: (model: string) => void;
 }) {
   return (
-    <div className="absolute right-0 bottom-[4.5rem] z-30 mb-2 w-[min(400px,calc(100vw-2rem))] overflow-hidden rounded-lg border border-white/12 bg-[#2e2e2e] text-neutral-100 shadow-[0_24px_64px_rgba(0,0,0,0.42)] ring-1 ring-white/8">
+    <div className="absolute right-0 bottom-18 z-30 mb-2 w-[min(400px,calc(100vw-2rem))] overflow-hidden rounded-lg border border-white/12 bg-[#2e2e2e] text-neutral-100 shadow-[0_24px_64px_rgba(0,0,0,0.42)] ring-1 ring-white/8">
       <div className="flex h-11 items-center gap-2 border-b border-white/10 px-3">
         <ChevronDown className="size-3.5 text-neutral-300" />
         <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-black text-white">
